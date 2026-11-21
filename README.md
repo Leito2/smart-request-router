@@ -9,7 +9,7 @@
 - System 1 (SetFit, plan B) resolves **53–66 %** of messages on its own (test 66 %, golden 60 %, hard 53 %) at **~87–88 % selective accuracy**
   on test and golden, p95 **~50 ms** (offline harness); the streaming path (Redpanda → Quix → dispatcher, SetFit running in the stream) measures **p50 91 ms / p95 243 ms** end to end.
 - Because only the rest escalates, an LLM is called for **~34–47 %** of messages instead of **100 %** (LLM-only router).
-- A volume surge on one route (×5) is detected in **14–27 s** (10 s windows; 4 runs, 13.9 / 15.4 / 20.4 / 27.4 s).
+- A volume surge on one route (×5) is detected in **14–27 s** (10 s demo windows, `config/surge.demo.yaml`; production uses 60 s, `config/surge.yaml`; 4 runs, 13.9 / 15.4 / 20.4 / 27.4 s).
 - **The thesis is only half proven.** The decision model the project was built around (Laya), fine-tuned on a 4 GB GPU
   (last 8 layers + head, 1 epoch), does not beat SetFit: on the in-distribution test sample it covers 54 % vs SetFit's 66 % with urgent recall
   0.978 vs 1.0 (it tied SetFit's earlier few-shot urgency head), and it **loses** on the golden and hard sets, on calibration
@@ -465,7 +465,7 @@ positives), and a Grafana capture with the new panels.
 ```bash
 python scripts/doctor.py                     # prerequisites
 uv sync --all-packages --dev                 # + --group services --group ml --group mlops as needed
-uv run pytest -q                             # 199 tests
+uv run pytest -q                             # 202 tests
 uv run ruff check . && uv run lint-imports   # lint + Clean Architecture contracts
 
 make up PROFILE=core                         # Redpanda, Redis, Postgres, topics (all images pinned by digest)
@@ -538,8 +538,8 @@ fails when quality drops; mocks that follow the real contracts. Calibration brou
    `smoke.json` figure is SetFit's.
 
 **Deviations from PLAN.** Last 8 encoder layers trained instead of LoRA (the head-only run is kept as the negative baseline); Quix handles messages one by one rather than micro-batches of 16
-(ADR-3, the model call is not the bottleneck with SetFit); the gate baseline is the local Laya checkpoint rather than a
-published one; MinIO replaced by a moto S3 server; the retrain step of the pipeline is a stub.
+(ADR-3, the model call is not the bottleneck with SetFit); the gate baseline is SetFit's, from the published
+model at a pinned revision, rather than Laya's; MinIO replaced by a moto S3 server; the retrain step of the pipeline is a stub.
 
 **Architecture debt (paid).** The review found the P1/P3 HTTP adapters in `services/dispatcher/`, the runtime models in `training/baselines/` (loaded through `sys.path`) and the JSONL, model-construction and model-name logic copied across ~15 scripts. They now live in `routercore/adapters` (`http_clients`, `rules_model`, `setfit_model`, `jsonl`, `model_factory`), with heavy dependencies as optional extras, as ADR-0002 asks. `training/baselines/` keeps only the B1 training script.
 
